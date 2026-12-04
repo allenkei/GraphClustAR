@@ -71,8 +71,23 @@ get_graph_info <- function(adj_w) {
 #'
 #' @return An N x d matrix with the updated phi.
 #' @export
-update_phi <- function(X_list, Y_list, phi, nu, theta, edge_list, node_degree, ts_length, gamma) {
-    .Call(`_GraphClustAR_update_phi`, X_list, Y_list, phi, nu, theta, edge_list, node_degree, ts_length, gamma)
+update_phi <- function(X_list, Y_list, phi, nu, theta, edge_list, node_degree, sigma2, ts_length, gamma) {
+    .Call(`_GraphClustAR_update_phi`, X_list, Y_list, phi, nu, theta, edge_list, node_degree, sigma2, ts_length, gamma)
+}
+
+#' Update sigma2 for each node
+#'
+#' sigma_i^2 = ||Y_i - X_i phi_i||^2 / (n - p)
+#'
+#' @param X_list List of design matrices.
+#' @param Y_list List of response vectors.
+#' @param phi N x d matrix of node AR parameters.
+#' @param lag_p AR order p (so denominator is n - p = Y_i.length).
+#'
+#' @return Numeric vector of length N with sigma_i^2.
+#' @export
+update_sigma2 <- function(X_list, Y_list, phi, lag_p) {
+    .Call(`_GraphClustAR_update_sigma2`, X_list, Y_list, phi, lag_p)
 }
 
 #' Update nu
@@ -137,12 +152,14 @@ GraphClustARp_cpp <- function(X_list, Y_list, edge_list, node_degree, lag_p, ts_
 #' @param X_list List of AR design matrices.
 #' @param Y_list List of response vectors.
 #' @param phi_hat Estimated AR coefficients (N x (p+1)).
-#' @param n_ts Time series length.
+#' @param sigma2 Estimated sigma_squared (N).
+#' @param lag_p Integer lag p for the AR(p) model.
+#' @param ts_length Time series length.
 #'
 #' @return log-likelihood.
 #' @export
-cal_ar_loglik <- function(X_list, Y_list, phi_hat, n_ts) {
-    .Call(`_GraphClustAR_cal_ar_loglik`, X_list, Y_list, phi_hat, n_ts)
+cal_ar_loglik <- function(X_list, Y_list, phi_hat, sigma2, lag_p, ts_length) {
+    .Call(`_GraphClustAR_cal_ar_loglik`, X_list, Y_list, phi_hat, sigma2, lag_p, ts_length)
 }
 
 #' Calculate BIC for GraphClustAR AR model
@@ -158,7 +175,7 @@ cal_ar_loglik <- function(X_list, Y_list, phi_hat, n_ts) {
 #' @return BIC
 #'
 #' @export
-cal_ar_BIC <- function(X_list, Y_list, phi_hat, K_hat, n_ts) {
-    .Call(`_GraphClustAR_cal_ar_BIC`, X_list, Y_list, phi_hat, K_hat, n_ts)
+cal_ar_BIC <- function(X_list, Y_list, phi_hat, sigma2, K_hat, lag_p, ts_length) {
+    .Call(`_GraphClustAR_cal_ar_BIC`, X_list, Y_list, phi_hat, sigma2, K_hat, lag_p, ts_length)
 }
 

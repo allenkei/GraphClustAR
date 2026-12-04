@@ -13,6 +13,7 @@ NULL
 #' @description This function clusters nodes.
 #' @param TS_by_node Numeric matrix of size N x n. Each row is the time series for a node.
 #' @param adj_w Adjacency matrix with non-negative weights
+#' @param lag_p AR lag
 #' @param num_clust_list vector containing list of cluster number
 #' @param lambda_list vector containing list of GFL penalty
 #' @param ADMM_iter ADMM iteration
@@ -61,6 +62,7 @@ GraphClustARp <- function(TS_by_node, adj_w, lag_p, num_clust_list, lambda_list,
                                   lag_p, ts_length, ADMM_iter, lambda, gamma, phi_tol, update_gamma, verbose)
 
     phi_hat <- ADMM_output$phi
+    sigma2 <- ADMM_output$sigma2
     D_phi <- dist(phi_hat)
     sil_score <- numeric(length(num_clust_list))
 
@@ -79,11 +81,13 @@ GraphClustARp <- function(TS_by_node, adj_w, lag_p, num_clust_list, lambda_list,
     cls <- kmeans(phi_hat, centers = K_hat, iter.max = 100, nstart = 20)
     K_selected[i] <- K_hat
 
-    BIC[i] <- cal_ar_BIC(ar_X_Y$X_list, ar_X_Y$Y_list, phi_hat, K_hat, ts_length)
+    BIC[i] <- cal_ar_BIC(ar_X_Y$X_list, ar_X_Y$Y_list, phi_hat, sigma2, K_hat, lag_p, ts_length)
 
     phi_list[[i]] <- phi_hat
     cluster_list[[i]] <- cls$cluster
     ADMM_output_list[[i]] <- ADMM_output
+
+    cat("lambda =", lambda, "completed\n")
 
   }
 

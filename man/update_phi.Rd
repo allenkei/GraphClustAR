@@ -12,6 +12,7 @@ update_phi(
   theta,
   edge_list,
   node_degree,
+  sigma2,
   ts_length,
   gamma
 )

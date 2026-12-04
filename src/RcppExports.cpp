@@ -35,8 +35,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // update_phi
-arma::mat update_phi(const Rcpp::List& X_list, const Rcpp::List& Y_list, arma::mat& phi, arma::mat& nu, arma::mat& theta, const arma::mat& edge_list, const arma::vec& node_degree, const double ts_length, const double gamma);
-RcppExport SEXP _GraphClustAR_update_phi(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phiSEXP, SEXP nuSEXP, SEXP thetaSEXP, SEXP edge_listSEXP, SEXP node_degreeSEXP, SEXP ts_lengthSEXP, SEXP gammaSEXP) {
+arma::mat update_phi(const Rcpp::List& X_list, const Rcpp::List& Y_list, arma::mat& phi, arma::mat& nu, arma::mat& theta, const arma::mat& edge_list, const arma::vec& node_degree, const arma::vec& sigma2, const double ts_length, const double gamma);
+RcppExport SEXP _GraphClustAR_update_phi(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phiSEXP, SEXP nuSEXP, SEXP thetaSEXP, SEXP edge_listSEXP, SEXP node_degreeSEXP, SEXP sigma2SEXP, SEXP ts_lengthSEXP, SEXP gammaSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -47,9 +47,24 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< arma::mat& >::type theta(thetaSEXP);
     Rcpp::traits::input_parameter< const arma::mat& >::type edge_list(edge_listSEXP);
     Rcpp::traits::input_parameter< const arma::vec& >::type node_degree(node_degreeSEXP);
+    Rcpp::traits::input_parameter< const arma::vec& >::type sigma2(sigma2SEXP);
     Rcpp::traits::input_parameter< const double >::type ts_length(ts_lengthSEXP);
     Rcpp::traits::input_parameter< const double >::type gamma(gammaSEXP);
-    rcpp_result_gen = Rcpp::wrap(update_phi(X_list, Y_list, phi, nu, theta, edge_list, node_degree, ts_length, gamma));
+    rcpp_result_gen = Rcpp::wrap(update_phi(X_list, Y_list, phi, nu, theta, edge_list, node_degree, sigma2, ts_length, gamma));
+    return rcpp_result_gen;
+END_RCPP
+}
+// update_sigma2
+arma::vec update_sigma2(const Rcpp::List& X_list, const Rcpp::List& Y_list, const arma::mat& phi, const int lag_p);
+RcppExport SEXP _GraphClustAR_update_sigma2(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phiSEXP, SEXP lag_pSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type X_list(X_listSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::List& >::type Y_list(Y_listSEXP);
+    Rcpp::traits::input_parameter< const arma::mat& >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< const int >::type lag_p(lag_pSEXP);
+    rcpp_result_gen = Rcpp::wrap(update_sigma2(X_list, Y_list, phi, lag_p));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -105,31 +120,35 @@ BEGIN_RCPP
 END_RCPP
 }
 // cal_ar_loglik
-double cal_ar_loglik(const Rcpp::List X_list, const Rcpp::List Y_list, const arma::mat phi_hat, const int n_ts);
-RcppExport SEXP _GraphClustAR_cal_ar_loglik(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phi_hatSEXP, SEXP n_tsSEXP) {
+double cal_ar_loglik(const Rcpp::List X_list, const Rcpp::List Y_list, const arma::mat phi_hat, const arma::vec sigma2, const int lag_p, const double ts_length);
+RcppExport SEXP _GraphClustAR_cal_ar_loglik(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phi_hatSEXP, SEXP sigma2SEXP, SEXP lag_pSEXP, SEXP ts_lengthSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::List >::type X_list(X_listSEXP);
     Rcpp::traits::input_parameter< const Rcpp::List >::type Y_list(Y_listSEXP);
     Rcpp::traits::input_parameter< const arma::mat >::type phi_hat(phi_hatSEXP);
-    Rcpp::traits::input_parameter< const int >::type n_ts(n_tsSEXP);
-    rcpp_result_gen = Rcpp::wrap(cal_ar_loglik(X_list, Y_list, phi_hat, n_ts));
+    Rcpp::traits::input_parameter< const arma::vec >::type sigma2(sigma2SEXP);
+    Rcpp::traits::input_parameter< const int >::type lag_p(lag_pSEXP);
+    Rcpp::traits::input_parameter< const double >::type ts_length(ts_lengthSEXP);
+    rcpp_result_gen = Rcpp::wrap(cal_ar_loglik(X_list, Y_list, phi_hat, sigma2, lag_p, ts_length));
     return rcpp_result_gen;
 END_RCPP
 }
 // cal_ar_BIC
-double cal_ar_BIC(const Rcpp::List X_list, const Rcpp::List Y_list, const arma::mat phi_hat, const int K_hat, const int n_ts);
-RcppExport SEXP _GraphClustAR_cal_ar_BIC(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phi_hatSEXP, SEXP K_hatSEXP, SEXP n_tsSEXP) {
+double cal_ar_BIC(const Rcpp::List X_list, const Rcpp::List Y_list, const arma::mat phi_hat, const arma::vec sigma2, const int K_hat, const int lag_p, const int ts_length);
+RcppExport SEXP _GraphClustAR_cal_ar_BIC(SEXP X_listSEXP, SEXP Y_listSEXP, SEXP phi_hatSEXP, SEXP sigma2SEXP, SEXP K_hatSEXP, SEXP lag_pSEXP, SEXP ts_lengthSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::List >::type X_list(X_listSEXP);
     Rcpp::traits::input_parameter< const Rcpp::List >::type Y_list(Y_listSEXP);
     Rcpp::traits::input_parameter< const arma::mat >::type phi_hat(phi_hatSEXP);
+    Rcpp::traits::input_parameter< const arma::vec >::type sigma2(sigma2SEXP);
     Rcpp::traits::input_parameter< const int >::type K_hat(K_hatSEXP);
-    Rcpp::traits::input_parameter< const int >::type n_ts(n_tsSEXP);
-    rcpp_result_gen = Rcpp::wrap(cal_ar_BIC(X_list, Y_list, phi_hat, K_hat, n_ts));
+    Rcpp::traits::input_parameter< const int >::type lag_p(lag_pSEXP);
+    Rcpp::traits::input_parameter< const int >::type ts_length(ts_lengthSEXP);
+    rcpp_result_gen = Rcpp::wrap(cal_ar_BIC(X_list, Y_list, phi_hat, sigma2, K_hat, lag_p, ts_length));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -137,12 +156,13 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_GraphClustAR_get_ar_X_Y", (DL_FUNC) &_GraphClustAR_get_ar_X_Y, 2},
     {"_GraphClustAR_get_graph_info", (DL_FUNC) &_GraphClustAR_get_graph_info, 1},
-    {"_GraphClustAR_update_phi", (DL_FUNC) &_GraphClustAR_update_phi, 9},
+    {"_GraphClustAR_update_phi", (DL_FUNC) &_GraphClustAR_update_phi, 10},
+    {"_GraphClustAR_update_sigma2", (DL_FUNC) &_GraphClustAR_update_sigma2, 4},
     {"_GraphClustAR_update_nu", (DL_FUNC) &_GraphClustAR_update_nu, 5},
     {"_GraphClustAR_update_theta", (DL_FUNC) &_GraphClustAR_update_theta, 4},
     {"_GraphClustAR_GraphClustARp_cpp", (DL_FUNC) &_GraphClustAR_GraphClustARp_cpp, 12},
-    {"_GraphClustAR_cal_ar_loglik", (DL_FUNC) &_GraphClustAR_cal_ar_loglik, 4},
-    {"_GraphClustAR_cal_ar_BIC", (DL_FUNC) &_GraphClustAR_cal_ar_BIC, 5},
+    {"_GraphClustAR_cal_ar_loglik", (DL_FUNC) &_GraphClustAR_cal_ar_loglik, 6},
+    {"_GraphClustAR_cal_ar_BIC", (DL_FUNC) &_GraphClustAR_cal_ar_BIC, 7},
     {NULL, NULL, 0}
 };
 

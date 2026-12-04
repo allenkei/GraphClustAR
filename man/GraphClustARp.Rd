@@ -21,6 +21,8 @@ GraphClustARp(
 
 \item{adj_w}{Adjacency matrix with non-negative weights}
 
+\item{lag_p}{AR lag}
+
 \item{num_clust_list}{vector containing list of cluster number}
 
 \item{lambda_list}{vector containing list of GFL penalty}

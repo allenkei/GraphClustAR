@@ -4,7 +4,7 @@
 \alias{cal_ar_BIC}
 \title{Calculate BIC for GraphClustAR AR model}
 \usage{
-cal_ar_BIC(X_list, Y_list, phi_hat, K_hat, n_ts)
+cal_ar_BIC(X_list, Y_list, phi_hat, sigma2, K_hat, lag_p, ts_length)
 }
 \arguments{
 \item{X_list}{List of AR design matrices.}

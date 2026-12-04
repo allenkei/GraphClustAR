@@ -3,9 +3,12 @@
 //[[Rcpp::depends(RcppArmadillo)]]
 //[[Rcpp::plugins(cpp11)]]
 
-
 using namespace Rcpp;
 using namespace std;
+
+
+
+
 
 
 //' Build AR(p) design matrices
@@ -85,6 +88,11 @@ Rcpp::List get_ar_X_Y(const arma::mat TS_by_node, const int lag_p) {
 
 
 
+
+
+
+
+
 //' Get graph information
 //'
 //' Convert weighted adjacency matrix to (1) edge list and (2) node degrees
@@ -144,6 +152,10 @@ Rcpp::List get_graph_info(const arma::mat &adj_w) {
 
 
 
+
+
+
+
 //' Update phi
 //'
 //' ADMM update for phi using edge-wise neighbor aggregation.
@@ -168,7 +180,8 @@ arma::mat update_phi(const Rcpp::List &X_list, const Rcpp::List &Y_list,
                     arma::mat  &theta,        // E by d
                     const arma::mat  &edge_list,   // E by 3
                     const arma::vec  &node_degree, // N
-                    const double ts_length, //n
+                    const arma::vec  &sigma2, // sigma_squraed: N
+                    const double ts_length,  //n
                     const double gamma) {
   int N = phi.n_rows;
   int d_dim = phi.n_cols;
@@ -182,9 +195,9 @@ arma::mat update_phi(const Rcpp::List &X_list, const Rcpp::List &Y_list,
     int i = edge_list(e, 0);
     int j = edge_list(e, 1);
 
-    // phi_j, nu_e, theta_e are 1 by d
-    arma::rowvec term = phi.row(j) + nu.row(e) - theta.row(e);
-    neighbor_sum.row(i) += term;
+    // phi_i, phi_j, nu_e, theta_e are 1 by d
+    neighbor_sum.row(i) += phi.row(j) + nu.row(e) - theta.row(e);
+    neighbor_sum.row(j) += phi.row(i) - nu.row(e) + theta.row(e);
   }
 
   // 2. Node-wise update
@@ -192,12 +205,14 @@ arma::mat update_phi(const Rcpp::List &X_list, const Rcpp::List &Y_list,
     arma::mat Xi = Rcpp::as<arma::mat>(X_list[i]);  // (n-p) by d_dim
     arma::vec Yi = Rcpp::as<arma::vec>(Y_list[i]);  // n-p
 
-    // first_term = (1/n) X_i^T X_i + gamma * |B(i)| I
-    arma::mat first_term = (1/ts_length) * Xi.t() * Xi;
+    double inv_ns2 = 1.0 / (ts_length * sigma2[i]);  // 1/(n sigma_i^2)
+
+    // first_term = 1/(n sigma_i^2) X_i^T X_i + gamma * |B(i)| I
+    arma::mat first_term = inv_ns2 * Xi.t() * Xi;
     first_term.diag() += gamma * node_degree[i];
 
-    // second_term = (1/n) X_i^T Y_i + gamma * neighbor_sum_i
-    arma::vec second_term = (1/ts_length) * Xi.t() * Yi + gamma * neighbor_sum.row(i).t();
+    // second_term = 1/(n sigma_i^2) X_i^T Y_i + gamma * neighbor_sum_i
+    arma::vec second_term = inv_ns2 * Xi.t() * Yi + gamma * neighbor_sum.row(i).t();
 
     // Solve for phi_i
     arma::vec phi_i = arma::solve(first_term, second_term);
@@ -206,6 +221,51 @@ arma::mat update_phi(const Rcpp::List &X_list, const Rcpp::List &Y_list,
 
  return phi_new;
 }
+
+
+
+
+
+
+
+
+//' Update sigma2 for each node
+//'
+//' sigma_i^2 = ||Y_i - X_i phi_i||^2 / (n - p)
+//'
+//' @param X_list List of design matrices.
+//' @param Y_list List of response vectors.
+//' @param phi N x d matrix of node AR parameters.
+//' @param lag_p AR order p (so denominator is n - p = Y_i.length).
+//'
+//' @return Numeric vector of length N with sigma_i^2.
+//' @export
+// [[Rcpp::export]]
+arma::vec update_sigma2(const Rcpp::List &X_list,
+                        const Rcpp::List &Y_list,
+                        const arma::mat &phi,
+                        const int lag_p) {
+ int N = phi.n_rows;
+ arma::vec sigma2(N, arma::fill::zeros);
+ const double eps = 1e-10;
+
+ for (int i = 0; i < N; ++i) {
+   arma::mat Xi = Rcpp::as<arma::mat>(X_list[i]);   // (n-p) by d
+   arma::vec Yi = Rcpp::as<arma::vec>(Y_list[i]);   // n-p
+   arma::vec phi_i = phi.row(i).t();
+
+   arma::vec resid = Yi - Xi * phi_i;
+   double rss_i = arma::dot(resid, resid);
+
+   double n_minus_p = static_cast<double>(Yi.n_elem);  // n - lag_p
+   double sigma2_i = rss_i / n_minus_p;
+   sigma2(i) = std::max(sigma2_i, eps);
+ }
+
+ return sigma2;
+}
+
+
 
 
 
@@ -261,6 +321,9 @@ arma::mat update_nu(const arma::mat &phi,          // N by d
 
 
 
+
+
+
 //' Update theta
 //'
 //' ADMM update for theta
@@ -291,6 +354,11 @@ arma::mat update_theta(const arma::mat &phi,         // N by d
 
   return theta_new;
 }
+
+
+
+
+
 
 
 
@@ -331,6 +399,7 @@ Rcpp::List GraphClustARp_cpp(const Rcpp::List &X_list, const Rcpp::List &Y_list,
 
   arma::mat phi_old, nu_old;
   arma::mat phi(N, d_dim, arma::fill::ones);
+  arma::vec sigma2(N, arma::fill::ones);  // initialize sigma_i = 1
   arma::mat nu(E, d_dim, arma::fill::ones);
   arma::mat theta(E, d_dim, arma::fill::ones);
 
@@ -338,13 +407,14 @@ Rcpp::List GraphClustARp_cpp(const Rcpp::List &X_list, const Rcpp::List &Y_list,
     if(verbose){Rcout << "ADMM iter = " << iter+1 << "\n";}
 
     phi_old = phi;
-    phi = update_phi(X_list, Y_list, phi, nu, theta, edge_list, node_degree, ts_length, gamma);
-
-    //if(verbose){Rcout << "phi = " << phi << "\n";}
+    phi = update_phi(X_list, Y_list, phi, nu, theta, edge_list, node_degree, sigma2, ts_length, gamma);
 
     coverged = arma::norm(phi - phi_old, "fro");
     if(verbose){Rcout << "    phi updated" << "\n";}
     if(verbose){Rcout << "        coverged = " << coverged << "\n";}
+
+    sigma2 = update_sigma2(X_list, Y_list, phi, lag_p);
+    if(verbose){Rcout << "    sigma2 updated" << "\n";}
 
     nu_old = nu;
     nu = update_nu(phi, theta, edge_list, lambda, gamma);
@@ -390,6 +460,7 @@ Rcpp::List GraphClustARp_cpp(const Rcpp::List &X_list, const Rcpp::List &Y_list,
 
   return Rcpp::List::create(
     Rcpp::Named("phi") = phi,
+    Rcpp::Named("sigma2") = sigma2,
     Rcpp::Named("nu") = nu,
     Rcpp::Named("theta") = theta
   );
@@ -397,20 +468,29 @@ Rcpp::List GraphClustARp_cpp(const Rcpp::List &X_list, const Rcpp::List &Y_list,
 }
 
 
+
+
+
+
+
+
+
 //' Calculate log-likelihood for AR(p) model
 //'
 //' @param X_list List of AR design matrices.
 //' @param Y_list List of response vectors.
 //' @param phi_hat Estimated AR coefficients (N x (p+1)).
-//' @param n_ts Time series length.
+//' @param sigma2 Estimated sigma_squared (N).
+//' @param lag_p Integer lag p for the AR(p) model.
+//' @param ts_length Time series length.
 //'
 //' @return log-likelihood.
 //' @export
 // [[Rcpp::export]]
-double cal_ar_loglik(const Rcpp::List X_list, const Rcpp::List Y_list, const arma::mat phi_hat, const int n_ts) {
+double cal_ar_loglik(const Rcpp::List X_list, const Rcpp::List Y_list,
+                     const arma::mat phi_hat, const arma::vec sigma2,
+                     const int lag_p, const double ts_length) {
   int N = X_list.size();
-  const double eps = 1e-12;
-
   double loglik = 0.0;
 
   for(int i = 0; i < N; ++i) {
@@ -420,14 +500,16 @@ double cal_ar_loglik(const Rcpp::List X_list, const Rcpp::List Y_list, const arm
     arma::vec resid = Yi - Xi * phi_i;
 
     double rss_i = arma::dot(resid, resid);
-    double sigma2_i = rss_i / static_cast<double>(n_ts);
-    sigma2_i = std::max(sigma2_i, eps);
-
-    loglik += -0.5 * n_ts * std::log(2.0 * M_PI * sigma2_i) - rss_i / (2.0 * sigma2_i);
+    loglik += -0.5 * (ts_length-lag_p) * std::log(2.0 * M_PI * sigma2[i]) - rss_i / (2.0 * sigma2[i]);
   }
 
   return loglik;
 }
+
+
+
+
+
 
 
 
@@ -445,14 +527,15 @@ double cal_ar_loglik(const Rcpp::List X_list, const Rcpp::List Y_list, const arm
 //'
 //' @export
 // [[Rcpp::export]]
-double cal_ar_BIC(const Rcpp::List X_list, const Rcpp::List Y_list, const arma::mat phi_hat,
-                  const int K_hat, const int n_ts) {
+double cal_ar_BIC(const Rcpp::List X_list, const Rcpp::List Y_list,
+                  const arma::mat phi_hat, const arma::vec sigma2,
+                  const int K_hat, const int lag_p, const int ts_length) {
 
   int N = X_list.size();
   int d_dim = phi_hat.n_cols;  // p + 1
-  double loglik = cal_ar_loglik(X_list, Y_list, phi_hat, n_ts);
+  double loglik = cal_ar_loglik(X_list, Y_list, phi_hat, sigma2, lag_p, ts_length);
 
-  double bic = -2.0 * loglik + std::log(static_cast<double>(N * n_ts)) * static_cast<double>(d_dim * K_hat);
+  double bic = -2.0 * loglik + std::log(static_cast<double>(N * ts_length)) * static_cast<double>(d_dim * K_hat);
 
   return bic;
 

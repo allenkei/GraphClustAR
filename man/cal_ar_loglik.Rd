@@ -4,7 +4,7 @@
 \alias{cal_ar_loglik}
 \title{Calculate log-likelihood for AR(p) model}
 \usage{
-cal_ar_loglik(X_list, Y_list, phi_hat, n_ts)
+cal_ar_loglik(X_list, Y_list, phi_hat, sigma2, lag_p, ts_length)
 }
 \arguments{
 \item{X_list}{List of AR design matrices.}
@@ -13,7 +13,11 @@ cal_ar_loglik(X_list, Y_list, phi_hat, n_ts)
 
 \item{phi_hat}{Estimated AR coefficients (N x (p+1)).}
 
-\item{n_ts}{Time series length.}
+\item{sigma2}{Estimated sigma_squared (N).}
+
+\item{lag_p}{Integer lag p for the AR(p) model.}
+
+\item{ts_length}{Time series length.}
 }
 \value{
 log-likelihood.
