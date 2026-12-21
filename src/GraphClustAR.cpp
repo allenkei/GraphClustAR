@@ -431,7 +431,7 @@ Rcpp::List GraphClustARp_cpp(const Rcpp::List &X_list, const Rcpp::List &Y_list,
       break;
     }
 
-
+    primal_res = 0.0;
     for (int e = 0; e < E; ++e) {
       int i = edge_list(e, 0);
       int j = edge_list(e, 1);

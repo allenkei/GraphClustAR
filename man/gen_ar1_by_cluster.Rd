@@ -8,7 +8,7 @@ gen_ar1_by_cluster(
   cluster_sizes = c(50, 50, 50),
   n = 100,
   mu_vec = c(0, 2, -2),
-  phi_vec = c(0.1, 0.7, -0.5),
+  phi_vec = c(0.2, 0.7, -0.5),
   sigma_vec = c(0.5, 0.5, 0.5),
   stationary_init = TRUE,
   seed = NULL
